@@ -127,7 +127,7 @@ internal class HostInputBridge(
         while (true) {
             val next = reader.read()
             if (next == -1) return if (line.isEmpty()) null else line.toString()
-            if (next == '\\n'.code) return line.toString().trimEnd('\\r')
+            if (next == '\n'.code) return line.toString().trimEnd('\r')
             if (line.length >= MAX_COMMAND_LENGTH) throw IOException("Host bridge command exceeded the size limit")
             line.append(next.toChar())
         }
