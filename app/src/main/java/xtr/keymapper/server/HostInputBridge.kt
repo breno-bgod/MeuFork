@@ -137,13 +137,13 @@ internal class HostInputBridge(
             InputEventCodes.BTN_MIDDLE, InputEventCodes.BTN_SIDE,
             InputEventCodes.BTN_EXTRA -> {
                 if (value == 1) {
-                    if (pressedButtons.add(code)) inputService.sendMouseEvent(code, InputService.DOWN)
+                    if (pressedButtons.add(code)) inputService.dispatchHostMouseEvent(code, InputService.DOWN)
                 } else if (value == 0) {
-                    if (pressedButtons.remove(code)) inputService.sendMouseEvent(code, InputService.UP)
+                    if (pressedButtons.remove(code)) inputService.dispatchHostMouseEvent(code, InputService.UP)
                 }
             }
             InputEventCodes.REL_X, InputEventCodes.REL_Y, InputEventCodes.REL_WHEEL ->
-                inputService.sendMouseEvent(code, value)
+                inputService.dispatchHostMouseEvent(code, value)
             else -> error("mouse code not allowed")
         }
     }
@@ -156,7 +156,7 @@ internal class HostInputBridge(
             }
         }
         pressedKeys.clear()
-        pressedButtons.toList().forEach { inputService.sendMouseEvent(it, InputService.UP) }
+        pressedButtons.toList().forEach { inputService.dispatchHostMouseEvent(it, InputService.UP) }
         pressedButtons.clear()
     }
 
