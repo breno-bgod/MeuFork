@@ -100,7 +100,7 @@ The Windows client is a .NET 8 WPF application. Keep the Android app and desktop
 - [x] Add a Windows client shell with device list / connect / disconnect.
 - [x] Detect ADB and authorized connected devices.
 - [x] Launch scrcpy in display-only mode (`--no-control`).
-- [ ] Pin and bundle the scrcpy distribution.
+- [x] Pin scrcpy v5.1 and bundle its verified Windows x64 distribution plus Android Platform Tools in the Windows artifact.
 - [ ] Verify USB connection, rotation, resizing, reconnect and graceful shutdown on physical devices.
 - [x] Add a native WPF host that embeds the scrcpy window inside the Windows client.
 
