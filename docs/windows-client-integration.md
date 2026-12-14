@@ -42,9 +42,26 @@ Instead, keep two independent paths:
 
 The bridge must be authenticated per session with a random token, bound to the active ADB session, size-limited, and closed when the XtMapper service stops. Do not expose an unauthenticated TCP listener on the phone's network interfaces. Prefer an Android abstract local socket reached through an ADB forward/reverse tunnel.
 
-## What the current fork already provides
+## Current implementation status (experimental)
 
-The inspected `dev` branch is still an Android-only Gradle project:
+The `dev` branch now contains a separate .NET 8 WPF Windows client and an initial authenticated Android input bridge. This is a working implementation foundation, not yet a hardware-validated TC Games replacement.
+
+The Windows client currently:
+- Detects authorized ADB devices over USB.
+- Launches scrcpy with `--no-control` in a separate window.
+- Creates an ADB forward to the Android daemon's abstract local socket.
+- Reads a per-session token from `/data/local/tmp/xtmapper-input.token`.
+- Captures keyboard/mouse input while the scrcpy process is foreground and forwards mapped events to XtMapper.
+- Releases held inputs on focus loss and bridge disconnect.
+
+The Android daemon currently:
+- Starts the local input bridge with the active `InputService` session.
+- Authenticates the desktop client with a random 256-bit token.
+- Validates event types and mouse codes.
+- Routes keyboard events into the same `KeyEventHandler` path used by physical evdev input, and mouse events into `MouseEventHandler`.
+- Releases tracked keys/buttons when the desktop connection closes or the mapping session stops.
+
+The existing Android engine still provides the following foundations:
 
 - `settings.gradle.kts` includes only `:app` and `:app:hidden-api`.
 - `RemoteService` owns the active input service and routes physical evdev / Wayland events.
@@ -54,7 +71,7 @@ The inspected `dev` branch is still an Android-only Gradle project:
 - `Input.kt` contains adapted pointer-state classes under `com.genymobile.scrcpy`; these are pointer bookkeeping helpers, not the scrcpy desktop streaming client.
 - The existing shell/ADB startup path can run the privileged daemon. It is a useful bootstrap, but it does not provide a Windows UI or a desktop-to-mapper input protocol.
 
-No Windows desktop module or scrcpy host client is currently present in the repository.
+The Windows client does not yet embed the scrcpy window in its own WPF surface; the video window remains separate. The current text protocol is newline-delimited UTF-8 (not a binary protocol) and is intentionally small while the bridge is being validated.
 
 ## Proposed repository layout
 
@@ -74,29 +91,33 @@ MeuFork/
     windows-client-integration.md
 ```
 
-The first Windows client can be a .NET desktop application. Keep the Android app and desktop client independently buildable. Do not add Windows dependencies to the Android Gradle build.
+The Windows client is a .NET 8 WPF application. Keep the Android app and desktop client independently buildable. Do not add Windows dependencies to the Android Gradle build.
 
 ## Implementation milestones
 
-### Milestone 1 — prove the display pipeline
+### Milestone 1 — Windows client and display pipeline
 
-- Add a Windows client shell with device list / connect / disconnect.
-- Detect ADB and connected devices.
-- Launch a pinned scrcpy build in display-only mode.
-- Verify USB connection, rotation, resizing, reconnect and graceful shutdown.
-- Keep the scrcpy process isolated behind a `ScreenMirrorProvider` interface so it can later be embedded or replaced without changing the mapping engine.
+- [x] Add a Windows client shell with device list / connect / disconnect.
+- [x] Detect ADB and authorized connected devices.
+- [x] Launch scrcpy in display-only mode (`--no-control`).
+- [ ] Pin and bundle the scrcpy distribution.
+- [ ] Verify USB connection, rotation, resizing, reconnect and graceful shutdown on physical devices.
+- [ ] Embed scrcpy inside the Windows client instead of using a separate window.
 
-Acceptance: the user can connect an Android phone and see its live screen from the Windows client; no raw scrcpy input is used.
+Status: initial Windows x64 build succeeded in GitHub Actions. Physical-device validation remains outstanding.
 
 ### Milestone 2 — desktop-to-XtMapper input bridge
 
-- Add a versioned binary protocol for key, mouse and release-all events.
-- Add an authenticated local socket endpoint to the Android daemon.
-- Forward events into the existing mapping handlers, preserving current profiles.
-- Capture PC keyboard/mouse input in the Windows client, including relative mouse motion while Mouse Aim is active.
-- Ensure focus loss and disconnect always send release-all.
+- [x] Add an authenticated abstract local socket endpoint to the Android daemon.
+- [x] Use a random per-session token and an ADB forward tunnel.
+- [x] Route keyboard events through the existing physical-evdev mapping path.
+- [x] Route mouse movement/buttons/wheel through `MouseEventHandler`.
+- [x] Track and release held keys/buttons on disconnect and focus loss.
+- [x] Add Windows keyboard/mouse capture while the scrcpy window is foreground.
+- [ ] Validate actual WASD/D-pad, Mouse Aim, macros, and touch behavior on a physical Android device and in Free Fire.
+- [ ] Add protocol negotiation/version compatibility and stronger session lifecycle tests.
 
-Acceptance: WASD, mapped keys, Mouse Aim, mouse buttons and wheel operate through XtMapper profiles rather than scrcpy's own control injector.
+Status: initial implementation is in the repository; CI compilation and physical gameplay validation are separate gates.
 
 ### Milestone 3 — integrated game window
 
