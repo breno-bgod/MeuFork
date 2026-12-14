@@ -367,6 +367,11 @@ class InputService @Throws(RemoteException::class) constructor(
         dispatchKeyboardEvent(codeName, action, capturedByWayland = false)
     }
 
+    /** Routes authenticated desktop key events through the existing XtMapper profile engine. */
+    internal fun dispatchHostKey(codeName: String, action: Int) {
+        if (!stopEvents) dispatchKeyboardEvent(codeName, action, capturedByWayland = false)
+    }
+
     private fun dispatchKeyboardEvent(codeName: String, action: Int, capturedByWayland: Boolean) {
         val actionStr = if (action == DOWN) "DOWN" else "UP"
         val line = "EV_KEY $codeName $actionStr"
