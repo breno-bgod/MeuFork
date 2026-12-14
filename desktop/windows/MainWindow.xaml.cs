@@ -170,6 +170,7 @@ public partial class MainWindow : Window
             _mirrorProcess.EnableRaisingEvents = true;
             _mirrorProcess.Exited += (_, _) => Dispatcher.Invoke(() =>
             {
+                ReleaseHostInput();
                 DisconnectButton.IsEnabled = false; ConnectButton.IsEnabled = true;
                 SetStatus("Espelhamento encerrado", "A janela scrcpy foi fechada.");
             });
@@ -229,7 +230,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            try { await RunCaptureAsync(_adbPath, "forward --remove tcp:27183"); } catch { }
+            DisconnectInputBridge();
             InputStatus.Text = "Falha no controle: " + ex.Message;
         }
     }
