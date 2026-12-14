@@ -1,16 +1,92 @@
-<Window x:Class="XtMapper.Windows.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="XtMapper para Windows" Height="660" Width="980" PreviewKeyDown="Window_KeyDown" PreviewKeyUp="Window_KeyUp" PreviewMouseMove="Window_MouseMove" PreviewMouseDown="Window_MouseDown" PreviewMouseUp="Window_MouseUp" PreviewMouseWheel="Window_MouseWheel" Deactivated="Window_Deactivated" MinHeight="540" MinWidth="820" Background="#0D111B" Foreground="#F3F5FA" WindowStartupLocation="CenterScreen">
-<Grid Margin="28"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-<StackPanel><TextBlock Text="XTMAPPER" FontSize="13" FontWeight="Bold" Foreground="#91A7FF"/><TextBlock Text="Central de conexão" FontSize="30" FontWeight="SemiBold" Margin="0,5,0,4"/><TextBlock Text="Conecte seu Android por USB e jogue usando o motor de mapeamento do XtMapper." Foreground="#AAB4C8" FontSize="14"/></StackPanel>
-<Border Grid.Row="1" Background="#171F30" CornerRadius="12" Padding="16" Margin="0,22,0,18"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-<StackPanel><TextBlock Text="DISPOSITIVO ANDROID" Foreground="#9EABC4" FontSize="11" FontWeight="Bold"/><ComboBox x:Name="DevicePicker" Height="38" Margin="0,8,18,0" Background="#222D43" Foreground="#101522" DisplayMemberPath="DisplayName"/><TextBlock x:Name="DeviceHint" Text="Aguardando detecção ADB…" Foreground="#9EABC4" Margin="0,7,0,0"/></StackPanel>
-<StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="RefreshButton" Content="Atualizar" Click="Refresh_Click"/><Button x:Name="ConnectButton" Content="Espelhar tela" Background="#536FE0" Click="Connect_Click"/><Button x:Name="DisconnectButton" Content="Desconectar vídeo" Click="Disconnect_Click" IsEnabled="False"/><Button x:Name="InputBridgeButton" Content="Conectar teclado/mouse" Click="InputBridge_Click" Background="#2E8B72"/></StackPanel></Grid></Border>
-<Grid Grid.Row="2">
-<Grid.ColumnDefinitions><ColumnDefinition Width="280"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-<Border Grid.Column="0" Background="#111827" CornerRadius="12" Padding="18">
-<StackPanel><TextBlock Text="STATUS DA SESSÃO" Foreground="#9EABC4" FontSize="11" FontWeight="Bold"/><TextBlock x:Name="StatusTitle" Text="Nenhum dispositivo conectado" FontSize="21" FontWeight="SemiBold" Margin="0,12,0,5"/><TextBlock x:Name="StatusText" Text="Ative a depuração USB no Android, conecte o cabo e autorize este computador." Foreground="#AAB4C8" TextWrapping="Wrap"/><TextBlock x:Name="InputStatus" Text="Controle do Windows: desconectado" Foreground="#9EABC4" Margin="0,14,0,0"/><Separator Margin="0,18,0,14" Background="#29344A"/><TextBlock Text="CONTROLE" FontWeight="SemiBold" FontSize="14"/><TextBlock Text="O vídeo é exibido aqui. Com o controle conectado, clique na área do jogo e use teclado e mouse." Foreground="#AAB4C8" TextWrapping="Wrap" Margin="0,8,0,0"/><Border Background="#2B2418" CornerRadius="8" Padding="10" Margin="0,16,0,0"><TextBlock TextWrapping="Wrap" Foreground="#F0D7A6" FontSize="12">O espelhamento usa scrcpy sem controle próprio. Os comandos de jogo seguem pela ponte autenticada do XtMapper.</TextBlock></Border></StackPanel>
-</Border>
-<Border Grid.Column="1" Margin="14,0,0,0" Background="#070A12" CornerRadius="12" ClipToBounds="True">
-<Grid><ContentControl x:Name="MirrorHostSlot" Background="#070A12"/><StackPanel x:Name="MirrorPlaceholder" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"><TextBlock Text="XTMAPPER" Foreground="#91A7FF" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock Text="Conecte um Android para começar" Foreground="#9EABC4" FontSize="16" Margin="0,8,0,0"/></StackPanel></Grid>
-</Border>
-</Grid></StackPanel></Border>
-<TextBlock Grid.Row="3" Text="XtMapper • Cliente Windows experimental • USB / ADB" Foreground="#75819A" Margin="0,16,0,0" HorizontalAlignment="Right"/></Grid></Window>
+<Window x:Class="XtMapper.Windows.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="XtMapper para Windows" Height="700" Width="1120"
+        MinHeight="600" MinWidth="900"
+        Background="#0D111B" Foreground="#F3F5FA"
+        WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="Window_KeyDown" PreviewKeyUp="Window_KeyUp"
+        PreviewMouseMove="Window_MouseMove" PreviewMouseDown="Window_MouseDown"
+        PreviewMouseUp="Window_MouseUp" PreviewMouseWheel="Window_MouseWheel"
+        Deactivated="Window_Deactivated">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="XTMAPPER" FontSize="13" FontWeight="Bold" Foreground="#91A7FF"/>
+            <TextBlock Text="Central de conexão" FontSize="30" FontWeight="SemiBold" Margin="0,5,0,4"/>
+            <TextBlock Text="Conecte seu Android por USB e jogue usando o motor de mapeamento do XtMapper."
+                       Foreground="#AAB4C8" FontSize="14"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="#171F30" CornerRadius="12" Padding="14" Margin="0,18,0,16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="DISPOSITIVO ANDROID" Foreground="#9EABC4" FontSize="11" FontWeight="Bold"/>
+                    <ComboBox x:Name="DevicePicker" Height="36" Margin="0,7,18,0"
+                              Background="#222D43" Foreground="#101522" DisplayMemberPath="DisplayName"/>
+                    <TextBlock x:Name="DeviceHint" Text="Aguardando detecção ADB…" Foreground="#9EABC4" Margin="0,6,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <Button x:Name="RefreshButton" Content="Atualizar" Click="Refresh_Click"/>
+                    <Button x:Name="ConnectButton" Content="Espelhar tela" Background="#536FE0" Click="Connect_Click"/>
+                    <Button x:Name="DisconnectButton" Content="Desconectar vídeo" Click="Disconnect_Click" IsEnabled="False"/>
+                    <Button x:Name="InputBridgeButton" Content="Conectar teclado/mouse" Click="InputBridge_Click" Background="#2E8B72"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="270"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="#111827" CornerRadius="12" Padding="18">
+                <StackPanel>
+                    <TextBlock Text="STATUS DA SESSÃO" Foreground="#9EABC4" FontSize="11" FontWeight="Bold"/>
+                    <TextBlock x:Name="StatusTitle" Text="Nenhum dispositivo conectado" FontSize="21"
+                               FontWeight="SemiBold" Margin="0,12,0,5"/>
+                    <TextBlock x:Name="StatusText"
+                               Text="Ative a depuração USB no Android, conecte o cabo e autorize este computador."
+                               Foreground="#AAB4C8" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="InputStatus" Text="Controle do Windows: desconectado"
+                               Foreground="#9EABC4" Margin="0,14,0,0" TextWrapping="Wrap"/>
+                    <Separator Margin="0,18,0,14" Background="#29344A"/>
+                    <TextBlock Text="CONTROLE" FontWeight="SemiBold" FontSize="14"/>
+                    <TextBlock Text="Clique na área do jogo para usar teclado e mouse. O foco fora do espelhamento libera as teclas pressionadas."
+                               Foreground="#AAB4C8" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    <Border Background="#2B2418" CornerRadius="8" Padding="10" Margin="0,16,0,0">
+                        <TextBlock TextWrapping="Wrap" Foreground="#F0D7A6" FontSize="12">
+                            O scrcpy transmite somente o vídeo. Os comandos de jogo seguem pela ponte autenticada do XtMapper.
+                        </TextBlock>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Margin="14,0,0,0" Background="#070A12" CornerRadius="12" ClipToBounds="True">
+                <Grid>
+                    <ContentControl x:Name="MirrorHostSlot" Background="#070A12"/>
+                    <StackPanel x:Name="MirrorPlaceholder" HorizontalAlignment="Center"
+                                VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock Text="XTMAPPER" Foreground="#91A7FF" FontSize="12"
+                                   FontWeight="Bold" HorizontalAlignment="Center"/>
+                        <TextBlock Text="A tela do Android aparecerá aqui" Foreground="#9EABC4"
+                                   FontSize="16" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <TextBlock Grid.Row="3" Text="XtMapper • Cliente Windows experimental • USB / ADB"
+                   Foreground="#75819A" Margin="0,14,0,0" HorizontalAlignment="Right"/>
+    </Grid>
+</Window>
