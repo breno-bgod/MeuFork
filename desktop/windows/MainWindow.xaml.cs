@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private StreamWriter? _inputWriter;
     private readonly object _inputLock = new();
     private readonly HashSet<int> _pressedHostKeys = new();
+    private readonly HashSet<int> _pressedHostButtons = new();
     private Point? _lastMousePosition;
     private Point? _lastHookMousePosition;
     private IntPtr _keyboardHook = IntPtr.Zero;
@@ -282,7 +283,7 @@ public partial class MainWindow : Window
         {
             if (!IsMirrorWindowForeground())
             {
-                if (_pressedHostKeys.Count > 0) ReleaseHostInput();
+                if (_pressedHostKeys.Count > 0 || _pressedHostButtons.Count > 0) ReleaseHostInput();
                 return CallNextHookEx(_keyboardHook, code, wParam, lParam);
             }
             var message = wParam.ToInt32();
@@ -327,6 +328,8 @@ public partial class MainWindow : Window
                 var codeValue = message is WM_LBUTTONDOWN or WM_LBUTTONUP ? 272 :
                     message is WM_RBUTTONDOWN or WM_RBUTTONUP ? 273 : 274;
                 var down = message is WM_LBUTTONDOWN or WM_RBUTTONDOWN or WM_MBUTTONDOWN;
+                if (down) _pressedHostButtons.Add(codeValue);
+                else _pressedHostButtons.Remove(codeValue);
                 SendInputCommand($"MOUSE {codeValue} {(down ? 1 : 0)}");
                 return new IntPtr(1);
             }
@@ -338,7 +341,7 @@ public partial class MainWindow : Window
                 return new IntPtr(1);
             }
         }
-        else if (code >= 0 && _inputClient is not null && _pressedHostKeys.Count > 0)
+        else if (code >= 0 && _inputClient is not null && (_pressedHostKeys.Count > 0 || _pressedHostButtons.Count > 0))
         {
             ReleaseHostInput();
         }
@@ -349,6 +352,7 @@ public partial class MainWindow : Window
     {
         SendInputCommand("RELEASE");
         _pressedHostKeys.Clear();
+        _pressedHostButtons.Clear();
         _lastHookMousePosition = null;
         _lastMousePosition = null;
     }
@@ -428,6 +432,7 @@ public partial class MainWindow : Window
             _inputWriter = null;
             _inputClient = null;
             _pressedHostKeys.Clear();
+            _pressedHostButtons.Clear();
             _lastMousePosition = null;
             _lastHookMousePosition = null;
         }
