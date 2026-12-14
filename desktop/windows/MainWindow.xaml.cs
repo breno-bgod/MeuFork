@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 
@@ -24,6 +25,38 @@ public partial class MainWindow : Window
     private readonly object _inputLock = new();
     private readonly HashSet<int> _pressedHostKeys = new();
     private Point? _lastMousePosition;
+    private Point? _lastHookMousePosition;
+    private IntPtr _keyboardHook = IntPtr.Zero;
+    private IntPtr _mouseHook = IntPtr.Zero;
+    private readonly HookProc _keyboardHookProc;
+    private readonly HookProc _mouseHookProc;
+
+    private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KeyboardHookData { public uint VirtualKey; public uint ScanCode; public uint Flags; public uint Time; public UIntPtr ExtraInfo; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint { public int X; public int Y; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MouseHookData { public NativePoint Point; public uint MouseData; public uint Flags; public uint Time; public UIntPtr ExtraInfo; }
+
+    private const int WH_KEYBOARD_LL = 13, WH_MOUSE_LL = 14;
+    private const int WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101, WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105;
+    private const int WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202;
+    private const int WM_RBUTTONDOWN = 0x0204, WM_RBUTTONUP = 0x0205, WM_MBUTTONDOWN = 0x0207, WM_MBUTTONUP = 0x0208, WM_MOUSEWHEEL = 0x020A;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetWindowsHookEx(int idHook, HookProc callback, IntPtr module, uint threadId);
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnhookWindowsHookEx(IntPtr hook);
+    [DllImport("user32.dll")]
+    private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+    [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
+    private static extern IntPtr GetModuleHandle(string? moduleName);
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 
     private static readonly Dictionary<int, int> EvdevKeyCodes = new()
     {
@@ -43,6 +76,8 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        _keyboardHookProc = KeyboardHookCallback;
+        _mouseHookProc = MouseHookCallback;
         InitializeComponent();
         Loaded += async (_, _) => await RefreshDevicesAsync();
         Closed += (_, _) => { DisconnectInputBridge(); StopMirror(); };
@@ -185,8 +220,9 @@ public partial class MainWindow : Window
             if (response != "OK 1") { client.Dispose(); throw new InvalidOperationException("O Android rejeitou a autenticação do canal de controle."); }
             _inputClient = client;
             _inputWriter = writer;
+            InstallInputHooks();
             InputBridgeButton.Content = "Desconectar controle";
-            InputStatus.Text = $"Controle conectado a {device.DisplayName}. Clique nesta janela para enviar teclado e mouse.";
+            InputStatus.Text = $"Controle conectado a {device.DisplayName}. Foque a janela do espelhamento scrcpy para jogar; a janela XtMapper também recebe comandos quando estiver em foco.";
             Activate();
             Focus();
         }
@@ -208,6 +244,113 @@ public partial class MainWindow : Window
             }
             catch (Exception ex) { InputStatus.Text = "Canal de controle interrompido: " + ex.Message; }
         }
+    }
+
+
+    private void InstallInputHooks()
+    {
+        var module = GetModuleHandle(null);
+        _keyboardHook = SetWindowsHookEx(WH_KEYBOARD_LL, _keyboardHookProc, module, 0);
+        _mouseHook = SetWindowsHookEx(WH_MOUSE_LL, _mouseHookProc, module, 0);
+        if (_keyboardHook == IntPtr.Zero || _mouseHook == IntPtr.Zero)
+        {
+            var error = Marshal.GetLastWin32Error();
+            UninstallInputHooks();
+            throw new InvalidOperationException($"Não foi possível ativar a captura de entrada do Windows (erro {error}).");
+        }
+    }
+
+    private void UninstallInputHooks()
+    {
+        if (_keyboardHook != IntPtr.Zero) { UnhookWindowsHookEx(_keyboardHook); _keyboardHook = IntPtr.Zero; }
+        if (_mouseHook != IntPtr.Zero) { UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
+        _lastHookMousePosition = null;
+    }
+
+    private bool IsMirrorWindowForeground()
+    {
+        if (_mirrorProcess is null || _mirrorProcess.HasExited) return false;
+        var foreground = GetForegroundWindow();
+        if (foreground == IntPtr.Zero) return false;
+        GetWindowThreadProcessId(foreground, out var processId);
+        return processId == (uint)_mirrorProcess.Id;
+    }
+
+    private IntPtr KeyboardHookCallback(int code, IntPtr wParam, IntPtr lParam)
+    {
+        if (code >= 0 && _inputClient is not null)
+        {
+            if (!IsMirrorWindowForeground())
+            {
+                if (_pressedHostKeys.Count > 0) ReleaseHostInput();
+                return CallNextHookEx(_keyboardHook, code, wParam, lParam);
+            }
+            var message = wParam.ToInt32();
+            if (message is WM_KEYDOWN or WM_SYSKEYDOWN or WM_KEYUP or WM_SYSKEYUP)
+            {
+                var data = Marshal.PtrToStructure<KeyboardHookData>(lParam);
+                if (EvdevKeyCodes.TryGetValue((int)data.VirtualKey, out var evdevCode))
+                {
+                    var down = message is WM_KEYDOWN or WM_SYSKEYDOWN;
+                    if (down)
+                    {
+                        if (_pressedHostKeys.Add(evdevCode)) SendInputCommand($"KEY {evdevCode} DOWN");
+                    }
+                    else if (_pressedHostKeys.Remove(evdevCode)) SendInputCommand($"KEY {evdevCode} UP");
+                    return new IntPtr(1);
+                }
+            }
+        }
+        return CallNextHookEx(_keyboardHook, code, wParam, lParam);
+    }
+
+    private IntPtr MouseHookCallback(int code, IntPtr wParam, IntPtr lParam)
+    {
+        if (code >= 0 && _inputClient is not null && IsMirrorWindowForeground())
+        {
+            var message = wParam.ToInt32();
+            var data = Marshal.PtrToStructure<MouseHookData>(lParam);
+            if (message == WM_MOUSEMOVE)
+            {
+                var current = new Point(data.Point.X, data.Point.Y);
+                if (_lastHookMousePosition is Point previous)
+                {
+                    var dx = Math.Clamp(current.X - previous.X, -2000, 2000);
+                    var dy = Math.Clamp(current.Y - previous.Y, -2000, 2000);
+                    if (dx != 0) SendInputCommand($"MOUSE 0 {(int)dx}");
+                    if (dy != 0) SendInputCommand($"MOUSE 1 {(int)dy}");
+                }
+                _lastHookMousePosition = current;
+            }
+            else if (message is WM_LBUTTONDOWN or WM_LBUTTONUP or WM_RBUTTONDOWN or WM_RBUTTONUP or WM_MBUTTONDOWN or WM_MBUTTONUP)
+            {
+                var codeValue = message is WM_LBUTTONDOWN or WM_LBUTTONUP ? 272 :
+                    message is WM_RBUTTONDOWN or WM_RBUTTONUP ? 273 : 274;
+                var down = message is WM_LBUTTONDOWN or WM_RBUTTONDOWN or WM_MBUTTONDOWN;
+                SendInputCommand($"MOUSE {codeValue} {(down ? 1 : 0)}");
+                return new IntPtr(1);
+            }
+            else if (message == WM_MOUSEWHEEL)
+            {
+                var delta = unchecked((short)((data.MouseData >> 16) & 0xffff));
+                var steps = delta / 120;
+                if (steps != 0) SendInputCommand($"MOUSE 8 {steps}");
+                return new IntPtr(1);
+            }
+        }
+        else if (code >= 0 && _inputClient is not null && _pressedHostKeys.Count > 0)
+        {
+            ReleaseHostInput();
+        }
+        return CallNextHookEx(_mouseHook, code, wParam, lParam);
+    }
+
+    private void ReleaseHostInput()
+    {
+        SendInputCommand("RELEASE");
+        _pressedHostKeys.Clear();
+        _lastHookMousePosition = null;
+        _lastMousePosition = null;
     }
 
     private static int? GetEvdevKey(Key key)
@@ -271,14 +414,13 @@ public partial class MainWindow : Window
     private void Window_Deactivated(object? sender, EventArgs e)
     {
         if (_inputClient is null) return;
-        SendInputCommand("RELEASE");
-        _pressedHostKeys.Clear();
-        _lastMousePosition = null;
+        ReleaseHostInput();
     }
 
     private void DisconnectInputBridge()
     {
-        SendInputCommand("RELEASE");
+        ReleaseHostInput();
+        UninstallInputHooks();
         lock (_inputLock)
         {
             try { _inputWriter?.Dispose(); } catch { }
@@ -287,6 +429,7 @@ public partial class MainWindow : Window
             _inputClient = null;
             _pressedHostKeys.Clear();
             _lastMousePosition = null;
+            _lastHookMousePosition = null;
         }
         if (_adbPath is not null)
         {
