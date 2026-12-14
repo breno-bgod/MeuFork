@@ -34,7 +34,7 @@ public partial class MainWindow : Window
         [0x30]=11,[0x31]=2,[0x32]=3,[0x33]=4,[0x34]=5,[0x35]=6,[0x36]=7,
         [0x37]=8,[0x38]=9,[0x39]=10,
         [0x20]=57,[0x0D]=28,[0x1B]=1,[0x09]=15,[0x08]=14,
-        [0x10]=42,[0xA1]=54,[0x11]=29,[0xA3]=97,[0x12]=56,[0xA5]=100,
+        [0x10]=42,[0xA0]=42,[0xA1]=54,[0x11]=29,[0xA2]=29,[0xA3]=97,[0x12]=56,[0xA4]=56,[0xA5]=100,
         [0x25]=105,[0x26]=103,[0x27]=106,[0x28]=108,
         [0x21]=104,[0x22]=109,[0x24]=102,[0x23]=107,[0x2D]=110,[0x2E]=111,
         [0x70]=59,[0x71]=60,[0x72]=61,[0x73]=62,[0x74]=63,[0x75]=64,
@@ -159,7 +159,24 @@ public partial class MainWindow : Window
             var token = (await RunCaptureAsync(_adbPath, "shell cat /data/local/tmp/xtmapper-input.token")).Trim();
             if (token.Length != 64) throw new InvalidOperationException("Token do XtMapper não encontrado. Inicie primeiro o serviço de mapeamento no Android.");
             var client = new TcpClient();
-            await client.ConnectAsync("127.0.0.1", 27183).WaitAsync(TimeSpan.FromSeconds(5));
+            Exception? connectError = null;
+            for (var attempt = 0; attempt < 8; attempt++)
+            {
+                try
+                {
+                    await client.ConnectAsync("127.0.0.1", 27183).WaitAsync(TimeSpan.FromSeconds(3));
+                    connectError = null;
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    connectError = ex;
+                    client.Dispose();
+                    client = new TcpClient();
+                    await Task.Delay(300);
+                }
+            }
+            if (connectError is not null) throw new InvalidOperationException("O serviço Android ainda não abriu o canal de entrada. Confirme se o mapeamento está ativo.", connectError);
             client.ReceiveTimeout = 5000;
             var writer = new StreamWriter(client.GetStream(), new System.Text.UTF8Encoding(false)) { AutoFlush = true };
             var reader = new StreamReader(client.GetStream(), System.Text.Encoding.UTF8, false, 1024, leaveOpen: true);
@@ -242,6 +259,13 @@ public partial class MainWindow : Window
         if (_inputClient is null) return;
         var code = e.ChangedButton switch { MouseButton.Left => 272, MouseButton.Right => 273, MouseButton.Middle => 274, _ => 0 };
         if (code != 0) SendInputCommand($"MOUSE {code} 0");
+    }
+
+    private void Window_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_inputClient is null) return;
+        var steps = e.Delta / 120;
+        if (steps != 0) SendInputCommand($"MOUSE 8 {steps}");
     }
 
     private void Window_Deactivated(object? sender, EventArgs e)
