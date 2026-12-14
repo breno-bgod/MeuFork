@@ -68,7 +68,7 @@ public partial class MainWindow : Window
         [0x30]=11,[0x31]=2,[0x32]=3,[0x33]=4,[0x34]=5,[0x35]=6,[0x36]=7,
         [0x37]=8,[0x38]=9,[0x39]=10,
         [0x20]=57,[0x0D]=28,[0x1B]=1,[0x09]=15,[0x08]=14,
-        [0x10]=42,[0xA0]=42,[0xA1]=54,[0x11]=29,[0xA2]=29,[0xA3]=97,[0x12]=56,[0xA4]=56,[0xA5]=100,
+        [0x10]=42,[0xA0]=42,[0xA1]=54,[0x11]=29,[0xA2]=29,[0xA3]=97,
         [0x25]=105,[0x26]=103,[0x27]=106,[0x28]=108,
         [0x21]=104,[0x22]=109,[0x24]=102,[0x23]=107,[0x2D]=110,[0x2E]=111,
         [0x70]=59,[0x71]=60,[0x72]=61,[0x73]=62,[0x74]=63,[0x75]=64,
@@ -287,7 +287,8 @@ public partial class MainWindow : Window
                 return CallNextHookEx(_keyboardHook, code, wParam, lParam);
             }
             var message = wParam.ToInt32();
-            if (message is WM_KEYDOWN or WM_SYSKEYDOWN or WM_KEYUP or WM_SYSKEYUP)
+            // Leave Alt/system shortcuts (Alt+Tab, Alt+F4, etc.) to Windows.
+            if (message is WM_KEYDOWN or WM_KEYUP)
             {
                 var data = Marshal.PtrToStructure<KeyboardHookData>(lParam);
                 if (EvdevKeyCodes.TryGetValue((int)data.VirtualKey, out var evdevCode))
@@ -367,7 +368,7 @@ public partial class MainWindow : Window
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
         var code = GetEvdevKey(e.Key);
-        if (_inputClient is null || code is null || e.IsRepeat) return;
+        if (_inputClient is null || code is null || e.IsRepeat || Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) return;
         if (_pressedHostKeys.Add(code.Value)) SendInputCommand($"KEY {code.Value} DOWN");
         e.Handled = true;
     }
