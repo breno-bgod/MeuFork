@@ -25,7 +25,7 @@ The video path uses scrcpy with --no-control and its native window is hosted ins
 
 ## Input bridge protocol
 
-The Android daemon accepts a single authenticated connection at abstract local socket xtmapper-input. The desktop client reaches it through adb forward tcp:27183 localabstract:xtmapper-input.
+The Android daemon accepts a single authenticated connection at abstract local socket xtmapper-input. The desktop client reaches it through adb forward tcp:0 localabstract:xtmapper-input (ADB assigns a free local port).
 
 Commands are line-delimited UTF-8:
 
