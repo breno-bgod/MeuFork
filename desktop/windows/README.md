@@ -7,7 +7,7 @@ Windows 11 desktop frontend for ADB device discovery, embedded scrcpy display-on
 - .NET 8 SDK to build.
 - XtMapper Android daemon/input mapping service running with an active profile.
 
-The GitHub Actions Windows artifact bundles Android Platform Tools and the verified scrcpy v5.1 Windows x64 distribution under runtime/. When building locally, place adb.exe and its companion files under runtime/platform-tools/, and the complete scrcpy distribution under runtime/scrcpy/.
+The GitHub Actions Windows artifact bundles Android Platform Tools and the verified scrcpy v5.1 Windows x64 distribution under runtime/. When building locally, place adb.exe and its companion files under runtime/platform-tools/, and the complete scrcpy distribution under runtime/scrcpy/. Use the same adb.exe and companion DLLs in both folders so scrcpy and the Windows bridge share one ADB server version.
 
 ## Build
 
