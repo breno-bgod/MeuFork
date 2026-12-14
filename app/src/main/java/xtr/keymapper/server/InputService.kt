@@ -11,6 +11,8 @@ import xtr.keymapper.InputEventLabels
 import xtr.keymapper.InputEventCodes.BTN_MIDDLE
 import xtr.keymapper.InputEventCodes.BTN_MOUSE
 import xtr.keymapper.InputEventCodes.BTN_RIGHT
+import xtr.keymapper.InputEventCodes.BTN_SIDE
+import xtr.keymapper.InputEventCodes.BTN_EXTRA
 import xtr.keymapper.InputEventCodes.REL_WHEEL
 import xtr.keymapper.InputEventCodes.REL_X
 import xtr.keymapper.InputEventCodes.REL_Y
@@ -360,6 +362,15 @@ class InputService @Throws(RemoteException::class) constructor(
         if (!stopEvents) mouseEventHandler.handleEvent(code, value)
     }
 
+    /** Desktop bridge variant: movement is paused, but button-up must always release held touches. */
+    internal fun dispatchHostMouseEvent(code: Int, value: Int) {
+        val isButtonRelease = value == UP && when (code) {
+            BTN_MOUSE, BTN_RIGHT, BTN_MIDDLE, BTN_SIDE, BTN_EXTRA -> true
+            else -> false
+        }
+        if (!stopEvents || isButtonRelease) mouseEventHandler.handleEvent(code, value)
+    }
+
     /*
      * Called from native code when keyboard is grabbed
      */
@@ -369,7 +380,7 @@ class InputService @Throws(RemoteException::class) constructor(
 
     /** Routes authenticated desktop keys through the same mapping path as physical evdev keys. */
     internal fun dispatchHostKey(codeName: String, action: Int) {
-        if (stopEvents) return
+        if (stopEvents && action != UP) return
         val actionStr = if (action == DOWN) "DOWN" else "UP"
         val line = "EV_KEY $codeName $actionStr"
         try {
