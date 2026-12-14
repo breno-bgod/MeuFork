@@ -20,6 +20,8 @@ public partial class MainWindow : Window
     private Process? _mirrorProcess;
     private string? _adbPath;
     private string? _scrcpyPath;
+    private string? _mirrorWindowTitle;
+    private MirrorWindowHost? _mirrorHost;
     private TcpClient? _inputClient;
     private StreamWriter? _inputWriter;
     private readonly object _inputLock = new();
@@ -54,6 +56,8 @@ public partial class MainWindow : Window
     private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
     [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
     private static extern IntPtr GetModuleHandle(string? moduleName);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string? className, string windowName);
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]
@@ -80,6 +84,8 @@ public partial class MainWindow : Window
         _keyboardHookProc = KeyboardHookCallback;
         _mouseHookProc = MouseHookCallback;
         InitializeComponent();
+        _mirrorHost = new MirrorWindowHost();
+        MirrorHostSlot.Content = _mirrorHost;
         Loaded += async (_, _) => await RefreshDevicesAsync();
         Closed += (_, _) => { DisconnectInputBridge(); StopMirror(); };
     }
@@ -155,7 +161,7 @@ public partial class MainWindow : Window
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshDevicesAsync();
 
-    private void Connect_Click(object sender, RoutedEventArgs e)
+    private async void Connect_Click(object sender, RoutedEventArgs e)
     {
         if (DevicePicker.SelectedItem is not AndroidDevice device) { SetStatus("Selecione um dispositivo", "Atualize a lista e escolha um Android autorizado."); return; }
         if (_scrcpyPath is null) { SetStatus("scrcpy não localizado", "Instale uma versão recente do scrcpy e adicione scrcpy.exe ao PATH ou coloque-o em runtime/scrcpy."); return; }
@@ -164,22 +170,55 @@ public partial class MainWindow : Window
         {
             var start = new ProcessStartInfo(_scrcpyPath) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(_scrcpyPath)! };
             start.ArgumentList.Add("--serial"); start.ArgumentList.Add(device.Serial);
-            start.ArgumentList.Add("--no-control"); start.ArgumentList.Add("--window-title");
-            start.ArgumentList.Add($"XtMapper — {(string.IsNullOrWhiteSpace(device.Model) ? device.Serial : device.Model)}");
+            var mirrorTitle = $"XtMapper Mirror — {device.Serial}";
+            _mirrorWindowTitle = mirrorTitle;
+            start.ArgumentList.Add("--no-control");
+            start.ArgumentList.Add("--window-borderless");
+            start.ArgumentList.Add("--window-title");
+            start.ArgumentList.Add(mirrorTitle);
             _mirrorProcess = Process.Start(start) ?? throw new InvalidOperationException("Não foi possível iniciar o scrcpy.");
             _mirrorProcess.EnableRaisingEvents = true;
             _mirrorProcess.Exited += (_, _) => Dispatcher.Invoke(() =>
             {
                 ReleaseHostInput();
+                _mirrorHost?.Detach();
+                MirrorPlaceholder.Visibility = Visibility.Visible;
                 DisconnectButton.IsEnabled = false; ConnectButton.IsEnabled = true;
                 SetStatus("Espelhamento encerrado", "A janela scrcpy foi fechada.");
             });
             ConnectButton.IsEnabled = false; DisconnectButton.IsEnabled = true;
-            SetStatus("Espelhamento iniciado", $"Vídeo de {device.DisplayName}. O scrcpy está em modo --no-control.");
+            SetStatus("Conectando vídeo", $"Preparando a tela de {device.DisplayName} dentro desta janela…");
+            var attached = await AttachMirrorWindowAsync(mirrorTitle, _mirrorProcess.Id);
+            if (attached)
+            {
+                MirrorPlaceholder.Visibility = Visibility.Collapsed;
+                SetStatus("Espelhamento iniciado", $"Tela de {device.DisplayName} integrada ao XtMapper.");
+            }
+            else
+            {
+                SetStatus("Vídeo não integrado", "O scrcpy abriu, mas sua janela não foi localizada para incorporação. Verifique se está usando uma versão compatível.");
+            }
         }
         catch (Exception ex) { SetStatus("Não foi possível iniciar", ex.Message); }
     }
 
+
+    private async Task<bool> AttachMirrorWindowAsync(string title, int processId)
+    {
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            if (_mirrorProcess is null || _mirrorProcess.HasExited) return false;
+            var window = FindWindow(null, title);
+            if (window != IntPtr.Zero)
+            {
+                GetWindowThreadProcessId(window, out var ownerProcessId);
+                if (ownerProcessId == (uint)processId && _mirrorHost?.Attach(window) == true)
+                    return true;
+            }
+            await Task.Delay(250);
+        }
+        return false;
+    }
 
     private async void InputBridge_Click(object sender, RoutedEventArgs e)
     {
@@ -275,7 +314,8 @@ public partial class MainWindow : Window
         var foreground = GetForegroundWindow();
         if (foreground == IntPtr.Zero) return false;
         GetWindowThreadProcessId(foreground, out var processId);
-        return processId == (uint)_mirrorProcess.Id;
+        return processId == (uint)_mirrorProcess.Id ||
+            (processId == (uint)Environment.ProcessId && _mirrorHost?.IsCursorInsideMirror() == true);
     }
 
     private IntPtr KeyboardHookCallback(int code, IntPtr wParam, IntPtr lParam)
@@ -460,7 +500,9 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (_mirrorProcess is { HasExited: false }) { _mirrorProcess.Kill(entireProcessTree: true); _mirrorProcess.WaitForExit(2000); }
+            _mirrorHost?.Detach();
+        MirrorPlaceholder.Visibility = Visibility.Visible;
+        if (_mirrorProcess is { HasExited: false }) { _mirrorProcess.Kill(entireProcessTree: true); _mirrorProcess.WaitForExit(2000); }
         }
         catch { }
         finally
