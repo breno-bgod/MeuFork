@@ -19,9 +19,9 @@ The GitHub Actions Windows artifact bundles Android Platform Tools and the verif
 2. Start XtMapper's Android mapping service and activate a profile on the phone.
 3. In the Windows client, refresh devices and start the scrcpy display-only mirror.
 4. Click "Conectar teclado/mouse". The client creates an ADB forward to the daemon's abstract local socket and authenticates using a short-lived token in /data/local/tmp.
-5. Focus the scrcpy window and use the keyboard/mouse. Low-level Windows hooks forward mapped key and mouse events to the XtMapper engine. The hooks are active only while the scrcpy process is foreground; switching focus releases held inputs.
+5. Click the embedded game surface and use the keyboard/mouse. Low-level Windows hooks forward mapped key and mouse events to the XtMapper engine only while the pointer is over that surface and the XtMapper window is foreground; switching focus releases held inputs.
 
-The video path uses scrcpy with --no-control and its native window is hosted inside the WPF client. Gameplay input is sent separately to XtMapper; the scrcpy control channel is not used. The Windows low-level keyboard/mouse hooks forward events only while the pointer is over the mirror surface and the XtMapper client/mirror is foreground.
+The video path uses scrcpy with --no-control and its native window is hosted inside the WPF client. Gameplay input is sent separately to XtMapper; the scrcpy control channel is not used. The Windows low-level keyboard/mouse hooks forward events only while the pointer is over the mirror surface and the XtMapper window is foreground.
 
 ## Input bridge protocol
 
