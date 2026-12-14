@@ -14,7 +14,7 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -22,6 +22,35 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Publish Windows x64
         run: dotnet publish desktop/windows/XtMapper.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/XtMapper-Windows-x64
+      - name: Bundle Android Platform Tools
+        shell: pwsh
+        run: |
+          $runtime = Join-Path $env:GITHUB_WORKSPACE 'artifacts/XtMapper-Windows-x64/runtime'
+          $adbTemp = Join-Path $env:RUNNER_TEMP 'xtmapper-platform-tools'
+          $adbZip = Join-Path $env:RUNNER_TEMP 'platform-tools-windows.zip'
+          New-Item -ItemType Directory -Force -Path (Join-Path $runtime 'platform-tools') | Out-Null
+          Invoke-WebRequest 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $adbZip
+          Expand-Archive -Path $adbZip -DestinationPath $adbTemp -Force
+          Copy-Item (Join-Path $adbTemp 'platform-tools/*') (Join-Path $runtime 'platform-tools') -Recurse -Force
+      - name: Bundle pinned scrcpy v5.1
+        shell: pwsh
+        run: |
+          $runtime = Join-Path $env:GITHUB_WORKSPACE 'artifacts/XtMapper-Windows-x64/runtime'
+          $scrcpyTemp = Join-Path $env:RUNNER_TEMP 'xtmapper-scrcpy'
+          $scrcpyZip = Join-Path $env:RUNNER_TEMP 'scrcpy-win64-v5.1.zip'
+          $checksumFile = Join-Path $env:RUNNER_TEMP 'scrcpy-SHA256SUMS.txt'
+          New-Item -ItemType Directory -Force -Path (Join-Path $runtime 'scrcpy') | Out-Null
+          Invoke-WebRequest 'https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-win64-v5.1.zip' -OutFile $scrcpyZip
+          Invoke-WebRequest 'https://github.com/Genymobile/scrcpy/releases/download/v5.1/SHA256SUMS.txt' -OutFile $checksumFile
+          $checksumLine = Get-Content $checksumFile | Where-Object { $_ -match 'scrcpy-win64-v5.1.zip' } | Select-Object -First 1
+          if (-not $checksumLine) { throw 'scrcpy checksum entry was not found' }
+          $expectedHash = ($checksumLine -split '\\s+')[0].Trim()
+          $actualHash = (Get-FileHash $scrcpyZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualHash -ne $expectedHash.ToLowerInvariant()) { throw 'scrcpy archive SHA-256 verification failed' }
+          Expand-Archive -Path $scrcpyZip -DestinationPath $scrcpyTemp -Force
+          $scrcpyDirectory = Get-ChildItem $scrcpyTemp -Directory | Select-Object -First 1
+          if (-not $scrcpyDirectory) { throw 'scrcpy archive layout was not recognized' }
+          Copy-Item (Join-Path $scrcpyDirectory.FullName '*') (Join-Path $runtime 'scrcpy') -Recurse -Force
       - uses: actions/upload-artifact@v4
         with:
           name: XtMapper-Windows-x64
