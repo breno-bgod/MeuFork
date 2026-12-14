@@ -7,6 +7,8 @@ import android.util.Log
 import xtr.keymapper.InputEventCodes
 import xtr.keymapper.InputEventLabels
 import java.io.File
+import java.io.BufferedReader
+import java.io.IOException
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -82,7 +84,7 @@ internal class HostInputBridge(
     private fun handleClient(client: LocalSocket) {
         val reader = client.inputStream.bufferedReader(Charsets.UTF_8)
         val writer = client.outputStream.bufferedWriter(Charsets.UTF_8)
-        val first = reader.readLine() ?: return
+        val first = readBoundedLine(reader) ?: return
         if (first != "AUTH $token") {
             writer.write("ERR auth\n")
             writer.flush()
@@ -92,7 +94,7 @@ internal class HostInputBridge(
         writer.flush()
 
         while (running.get() && !client.isClosed) {
-            val line = reader.readLine() ?: break
+            val line = readBoundedLine(reader) ?: break
             val parts = line.trim().split(Regex("\\s+"))
             if (parts.isEmpty()) continue
             try {
@@ -109,7 +111,7 @@ internal class HostInputBridge(
                         val value = parts[2].toInt().coerceIn(-32768, 32767)
                         handleMouse(code, value)
                     }
-                    "RELEASE" -> releaseAll()
+                    "RELEASE" -> { require(parts.size == 1); releaseAll() }
                     else -> error("unknown command")
                 }
             } catch (t: Throwable) {
@@ -117,6 +119,17 @@ internal class HostInputBridge(
                 writer.write("ERR command\n")
                 writer.flush()
             }
+        }
+    }
+
+    private fun readBoundedLine(reader: BufferedReader): String? {
+        val line = StringBuilder()
+        while (true) {
+            val next = reader.read()
+            if (next == -1) return if (line.isEmpty()) null else line.toString()
+            if (next == '\\n'.code) return line.toString().trimEnd('\\r')
+            if (line.length >= MAX_COMMAND_LENGTH) throw IOException("Host bridge command exceeded the size limit")
+            line.append(next.toChar())
         }
     }
 
@@ -170,6 +183,7 @@ internal class HostInputBridge(
     companion object {
         const val SOCKET_NAME = "xtmapper-input"
         const val TOKEN_PATH = "/data/local/tmp/xtmapper-input.token"
+        private const val MAX_COMMAND_LENGTH = 128
         private const val TAG = "XtMapperHostBridge"
     }
 }
