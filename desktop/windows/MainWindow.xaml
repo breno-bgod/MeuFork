@@ -5,9 +5,6 @@
         MinHeight="600" MinWidth="900"
         Background="#0D111B" Foreground="#F3F5FA"
         WindowStartupLocation="CenterScreen"
-        PreviewKeyDown="Window_KeyDown" PreviewKeyUp="Window_KeyUp"
-        PreviewMouseMove="Window_MouseMove" PreviewMouseDown="Window_MouseDown"
-        PreviewMouseUp="Window_MouseUp" PreviewMouseWheel="Window_MouseWheel"
         Deactivated="Window_Deactivated">
     <Grid Margin="24">
         <Grid.RowDefinitions>
