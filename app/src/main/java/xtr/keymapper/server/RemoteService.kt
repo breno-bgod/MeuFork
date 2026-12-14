@@ -95,6 +95,9 @@ class RemoteService @JvmOverloads constructor(
     internal var context: Context = context
     internal var startedFromShell = false
 
+    @Volatile
+    private var hostInputBridge: HostInputBridge? = null
+
     private var evdevReader: EvdevReader? = null
     private var lastLoggedMouseDevice: String? = null
 
@@ -671,7 +674,16 @@ class RemoteService @JvmOverloads constructor(
         }
 
         if (!mInputService.runIfOwner(session) {
-            // Telemetry must not outlive the exact session that admitted it.
+            // Keep the desktop bridge scoped to the exact installed input session.
+            hostInputBridge?.stop()
+            hostInputBridge = HostInputBridge(newService).also { bridge ->
+                try {
+                    bridge.start()
+                } catch (t: Throwable) {
+                    hostInputBridge = null
+                    XtLogger.error(TAG, "Failed to start desktop input bridge", t)
+                }
+            }
             DeviceTelemetry.start(context)
         }) {
             XtLogger.warn(TAG, "session committed for shutdown or replaced after admission; telemetry startup withheld")
@@ -833,6 +845,8 @@ class RemoteService @JvmOverloads constructor(
     private fun stopServer(exitProcess: Boolean, clientAlive: Boolean = true) {
         DeviceTelemetry.stop()
         val service = mInputService.get()
+        hostInputBridge?.stop()
+        hostInputBridge = null
         Log.i(TAG, "stopServer: exitProcess=$exitProcess startedFromShell=$startedFromShell serviceReady=${service != null} mouseOpen=${mouseDevice.isOpen} wayland=$isWaylandClient clientAlive=$clientAlive")
         if (nativeWaylandFd == null && service != null && clientAlive) {
             try {
