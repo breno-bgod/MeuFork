@@ -1,21 +1,49 @@
 # XtMapper Windows (experimental)
 
-Windows 11 desktop frontend for ADB device discovery and scrcpy screen mirroring.
+Windows 11 desktop frontend for ADB device discovery, scrcpy display-only mirroring, and an authenticated input bridge to the Android XtMapper mapping engine.
 
 ## Requirements
 
 - .NET 8 SDK to build.
 - Android Platform Tools (adb.exe).
 - A current scrcpy Windows distribution (scrcpy.exe and its companion files).
+- XtMapper Android daemon/input mapping service running with an active profile.
 
-Executables can be installed on PATH or placed under runtime/platform-tools/adb.exe and runtime/scrcpy/ (keep the complete official scrcpy distribution in that folder).
+Executables can be installed on PATH or placed under:
+
+- runtime/platform-tools/adb.exe
+- runtime/scrcpy/ (keep the complete official scrcpy distribution in this folder)
 
 ## Build
 
     dotnet publish desktop/windows/XtMapper.Windows.csproj -c Release -r win-x64 --self-contained true
 
-The client starts scrcpy with --no-control: it does not send raw input to Android and cannot bypass XtMapper's mapping engine.
+## Current workflow
 
-## Current scope
+1. Connect an Android phone by USB, enable USB debugging and authorize the PC.
+2. Start XtMapper's Android mapping service and activate a profile on the phone.
+3. In the Windows client, refresh devices and start the scrcpy display-only mirror.
+4. Click "Conectar teclado/mouse". The client creates an ADB forward to the daemon's abstract local socket and authenticates using a short-lived token in /data/local/tmp.
+5. Focus the scrcpy window and use the keyboard/mouse. Low-level Windows hooks forward mapped key and mouse events to the XtMapper engine. The hooks are active only while the scrcpy process is foreground; switching focus releases held inputs.
 
-This first Windows milestone detects authorized USB ADB devices and starts/stops a separate scrcpy video window. It is not yet the final TC Games-like experience: the authenticated Windows-to-Android mapped-input bridge, in-window video hosting, mapping editor, Wi-Fi pairing and audio are not implemented yet.
+The video path uses scrcpy with --no-control. Gameplay input is sent separately to XtMapper; the scrcpy control channel is not used.
+
+## Input bridge protocol
+
+The Android daemon accepts a single authenticated connection at abstract local socket xtmapper-input. The desktop client reaches it through adb forward tcp:27183 localabstract:xtmapper-input.
+
+Commands are line-delimited UTF-8:
+
+- AUTH <token>
+- KEY <linux-evdev-code> DOWN|UP
+- MOUSE <linux-evdev-code> <integer-value>
+- RELEASE
+
+The bridge validates key labels and permits only relative mouse movement, wheel and supported mouse buttons. Held keys/buttons are released when the client disconnects or the Android input session stops. The token is generated per active daemon session and removed on shutdown.
+
+## Current limitations
+
+- USB/ADB only; Wi-Fi pairing is not implemented.
+- scrcpy video remains in a separate window; embedding and the mapping editor are future work.
+- The desktop bridge has not yet been validated on a physical Android device or in Free Fire. Android CI and Windows compilation do not replace hardware/gameplay testing.
+- The mapping profile must already be active in XtMapper on Android.
