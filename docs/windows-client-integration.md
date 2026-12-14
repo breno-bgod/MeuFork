@@ -71,7 +71,7 @@ The existing Android engine still provides the following foundations:
 - `Input.kt` contains adapted pointer-state classes under `com.genymobile.scrcpy`; these are pointer bookkeeping helpers, not the scrcpy desktop streaming client.
 - The existing shell/ADB startup path can run the privileged daemon. It is a useful bootstrap, but it does not provide a Windows UI or a desktop-to-mapper input protocol.
 
-The Windows client does not yet embed the scrcpy window in its own WPF surface; the video window remains separate. The current text protocol is newline-delimited UTF-8 (not a binary protocol) and is intentionally small while the bridge is being validated.
+The WPF client now hosts the scrcpy native window inside its game surface. The embedded-window behavior, display scaling, rotation and focus handling still require validation on different Windows systems and scrcpy releases. The current text protocol is newline-delimited UTF-8 (not a binary protocol) and is intentionally small while the bridge is being validated.
 
 ## Proposed repository layout
 
@@ -102,7 +102,7 @@ The Windows client is a .NET 8 WPF application. Keep the Android app and desktop
 - [x] Launch scrcpy in display-only mode (`--no-control`).
 - [ ] Pin and bundle the scrcpy distribution.
 - [ ] Verify USB connection, rotation, resizing, reconnect and graceful shutdown on physical devices.
-- [ ] Embed scrcpy inside the Windows client instead of using a separate window.
+- [x] Add a native WPF host that embeds the scrcpy window inside the Windows client.
 
 Status: initial Windows x64 build succeeded in GitHub Actions. Physical-device validation remains outstanding.
 
@@ -121,11 +121,12 @@ Status: initial implementation is in the repository; CI compilation and physical
 
 ### Milestone 3 — integrated game window
 
-- Host the mirrored display inside the Windows client window.
-- Add mapping-editor overlay and coordinate scaling based on the actual Android frame dimensions.
-- Add fullscreen, aspect-ratio handling, resolution/FPS/bitrate options and reconnect feedback.
+- [x] Host the mirrored display inside the Windows client window through a native WPF child surface.
+- [ ] Add mapping-editor overlay and coordinate scaling based on the actual Android frame dimensions.
+- [ ] Add fullscreen, aspect-ratio handling, resolution/FPS/bitrate options and reconnect feedback.
+- [ ] Validate resizing, rotation, DPI scaling and focus transitions on physical devices.
 
-Acceptance: the user can play from one Windows application without managing a separate scrcpy window.
+Status: the embedding path is implemented; hardware/display validation and the editor overlay remain open.
 
 ### Milestone 4 — wireless and polish
 
