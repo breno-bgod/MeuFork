@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private string? _mirrorWindowTitle;
     private MirrorWindowHost? _mirrorHost;
     private TcpClient? _inputClient;
+    private int? _inputForwardPort;
     private StreamWriter? _inputWriter;
     private readonly object _inputLock = new();
     private readonly HashSet<int> _pressedHostKeys = new();
@@ -231,7 +232,10 @@ public partial class MainWindow : Window
         try
         {
             InputStatus.Text = "Preparando canal seguro do XtMapper…";
-            await RunCaptureAsync(_adbPath, "forward tcp:27183 localabstract:xtmapper-input");
+            var forwardResult = (await RunCaptureAsync(_adbPath, "forward tcp:0 localabstract:xtmapper-input")).Trim();
+            if (!int.TryParse(forwardResult, out var forwardPort) || forwardPort is < 1 or > 65535)
+                throw new InvalidOperationException("O ADB não retornou uma porta local válida para o canal de controle.");
+            _inputForwardPort = forwardPort;
             var token = (await RunCaptureAsync(_adbPath, "shell cat /data/local/tmp/xtmapper-input.token")).Trim();
             if (token.Length != 64) throw new InvalidOperationException("Token do XtMapper não encontrado. Inicie primeiro o serviço de mapeamento no Android.");
             var client = new TcpClient();
@@ -240,7 +244,7 @@ public partial class MainWindow : Window
             {
                 try
                 {
-                    await client.ConnectAsync("127.0.0.1", 27183).WaitAsync(TimeSpan.FromSeconds(3));
+                    await client.ConnectAsync("127.0.0.1", _inputForwardPort!.Value).WaitAsync(TimeSpan.FromSeconds(3));
                     connectError = null;
                     break;
                 }
@@ -478,15 +482,16 @@ public partial class MainWindow : Window
             _lastMousePosition = null;
             _lastHookMousePosition = null;
         }
-        if (_adbPath is not null)
+        if (_adbPath is not null && _inputForwardPort is int forwardPort)
         {
             try
             {
-                using var process = Process.Start(new ProcessStartInfo(_adbPath, "forward --remove tcp:27183") { UseShellExecute = false, CreateNoWindow = true });
+                using var process = Process.Start(new ProcessStartInfo(_adbPath, $"forward --remove tcp:{forwardPort}") { UseShellExecute = false, CreateNoWindow = true });
                 process?.WaitForExit(1500);
             }
             catch { }
         }
+        _inputForwardPort = null;
         if (IsLoaded)
         {
             InputBridgeButton.Content = "Conectar teclado/mouse";
