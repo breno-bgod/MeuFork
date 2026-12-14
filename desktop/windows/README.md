@@ -1,6 +1,6 @@
 # XtMapper Windows (experimental)
 
-Windows 11 desktop frontend for ADB device discovery, scrcpy display-only mirroring, and an authenticated input bridge to the Android XtMapper mapping engine.
+Windows 11 desktop frontend for ADB device discovery, embedded scrcpy display-only mirroring, and an authenticated input bridge to the Android XtMapper mapping engine.
 
 ## Requirements
 
@@ -26,7 +26,7 @@ Executables can be installed on PATH or placed under:
 4. Click "Conectar teclado/mouse". The client creates an ADB forward to the daemon's abstract local socket and authenticates using a short-lived token in /data/local/tmp.
 5. Focus the scrcpy window and use the keyboard/mouse. Low-level Windows hooks forward mapped key and mouse events to the XtMapper engine. The hooks are active only while the scrcpy process is foreground; switching focus releases held inputs.
 
-The video path uses scrcpy with --no-control. Gameplay input is sent separately to XtMapper; the scrcpy control channel is not used.
+The video path uses scrcpy with --no-control and its native window is hosted inside the WPF client. Gameplay input is sent separately to XtMapper; the scrcpy control channel is not used. The Windows low-level keyboard/mouse hooks forward events only while the pointer is over the mirror surface and the XtMapper client/mirror is foreground.
 
 ## Input bridge protocol
 
@@ -44,6 +44,7 @@ The bridge validates key labels and permits only relative mouse movement, wheel 
 ## Current limitations
 
 - USB/ADB only; Wi-Fi pairing is not implemented.
-- scrcpy video remains in a separate window; embedding and the mapping editor are future work.
+- The embedded scrcpy window integration is implemented but still needs validation across Windows display scaling, rotation and different scrcpy releases.
+- The visual mapping editor overlay and coordinate calibration are future work.
 - The desktop bridge has not yet been validated on a physical Android device or in Free Fire. Android CI and Windows compilation do not replace hardware/gameplay testing.
 - The mapping profile must already be active in XtMapper on Android.
