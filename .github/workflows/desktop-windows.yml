@@ -1,0 +1,30 @@
+name: Windows desktop client
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - 'desktop/windows/**'
+      - '.github/workflows/desktop-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish Windows x64
+        run: dotnet publish desktop/windows/XtMapper.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/XtMapper-Windows-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XtMapper-Windows-x64
+          path: artifacts/XtMapper-Windows-x64/
+          if-no-files-found: error
+          retention-days: 14
