@@ -44,7 +44,7 @@ jobs:
           Invoke-WebRequest 'https://github.com/Genymobile/scrcpy/releases/download/v5.1/SHA256SUMS.txt' -OutFile $checksumFile
           $checksumLine = Get-Content $checksumFile | Where-Object { $_ -match 'scrcpy-win64-v5.1.zip' } | Select-Object -First 1
           if (-not $checksumLine) { throw 'scrcpy checksum entry was not found' }
-          $expectedHash = ($checksumLine -split '\\s+')[0].Trim()
+          $expectedHash = ($checksumLine -split '\s+')[0].Trim()
           $actualHash = (Get-FileHash $scrcpyZip -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actualHash -ne $expectedHash.ToLowerInvariant()) { throw 'scrcpy archive SHA-256 verification failed' }
           Expand-Archive -Path $scrcpyZip -DestinationPath $scrcpyTemp -Force
