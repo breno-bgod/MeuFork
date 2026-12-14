@@ -53,6 +53,12 @@ jobs:
           Copy-Item (Join-Path $scrcpySource '*') (Join-Path $runtime 'scrcpy') -Recurse -Force
           if (-not (Test-Path (Join-Path $runtime 'scrcpy/scrcpy.exe'))) { throw 'scrcpy.exe is missing from the extracted release archive' }
           if (-not (Test-Path (Join-Path $runtime 'platform-tools/adb.exe'))) { throw 'adb.exe is missing from Android Platform Tools' }
+          # Keep scrcpy and the Windows bridge on the exact same ADB binary/server version.
+          Copy-Item (Join-Path $runtime 'platform-tools/adb.exe') (Join-Path $runtime 'scrcpy/adb.exe') -Force
+          foreach ($dll in @('AdbWinApi.dll', 'AdbWinUsbApi.dll')) {
+            $sourceDll = Join-Path $runtime "platform-tools/$dll"
+            if (Test-Path $sourceDll) { Copy-Item $sourceDll (Join-Path $runtime "scrcpy/$dll") -Force }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: XtMapper-Windows-x64
