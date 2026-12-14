@@ -49,8 +49,10 @@ jobs:
           if ($actualHash -ne $expectedHash.ToLowerInvariant()) { throw 'scrcpy archive SHA-256 verification failed' }
           Expand-Archive -Path $scrcpyZip -DestinationPath $scrcpyTemp -Force
           $scrcpyDirectory = Get-ChildItem $scrcpyTemp -Directory | Select-Object -First 1
-          if (-not $scrcpyDirectory) { throw 'scrcpy archive layout was not recognized' }
-          Copy-Item (Join-Path $scrcpyDirectory.FullName '*') (Join-Path $runtime 'scrcpy') -Recurse -Force
+          $scrcpySource = if ($scrcpyDirectory) { $scrcpyDirectory.FullName } else { $scrcpyTemp }
+          Copy-Item (Join-Path $scrcpySource '*') (Join-Path $runtime 'scrcpy') -Recurse -Force
+          if (-not (Test-Path (Join-Path $runtime 'scrcpy/scrcpy.exe'))) { throw 'scrcpy.exe is missing from the extracted release archive' }
+          if (-not (Test-Path (Join-Path $runtime 'platform-tools/adb.exe'))) { throw 'adb.exe is missing from Android Platform Tools' }
       - uses: actions/upload-artifact@v4
         with:
           name: XtMapper-Windows-x64
