@@ -130,7 +130,7 @@ internal class HostInputBridge(
                             val packageName = lines.firstOrNull { it.startsWith("APPLICATION ") }
                                 ?.substringAfter("APPLICATION ").orEmpty()
                             val encodedName = Base64.encodeToString(name.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-                            val encodedPackage = Base64.encodeToString(packageName.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                            val encodedPackage = if (packageName.isBlank()) "-" else Base64.encodeToString(packageName.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
                             writer.write("PROFILE $encodedName $encodedPackage ${if (lines.contains("ENABLED")) 1 else 0}\n")
                         }
                         writer.write("END\n")
