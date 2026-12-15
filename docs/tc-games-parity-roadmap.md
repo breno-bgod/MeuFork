@@ -136,5 +136,6 @@ Antes de habilitar gravação remota, a integração Android precisa resolver se
 - O cliente Windows lista perfis reais do SharedPreferences Android, abre suas linhas originais e salva no formato nativo consumido pelo XtMapper.
 - A gravação mantém as regras textuais não reconhecidas desde que permaneçam no editor e solicita `InputService.reloadKeymap()`.
 - Limites de tamanho e validação de nome/pacote foram adicionados ao protocolo.
+- A leitura devolve uma revisão SHA-256; o salvamento é recusado se o perfil tiver sido alterado desde que foi aberto (proteção contra sobrescrita concorrente).
 - O editor entregue nesta etapa é textual, não é ainda o editor visual do TC Games. Não há posicionamento por mouse, overlay de controles, preview de coordenadas nem proteção contra edição concorrente por hash/revisão.
 - O build dos commits desta etapa e a validação em aparelho real ainda precisam ser confirmados.
