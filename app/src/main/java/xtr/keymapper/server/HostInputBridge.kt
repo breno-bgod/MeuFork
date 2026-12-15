@@ -13,6 +13,7 @@ import java.io.File
 import java.io.BufferedReader
 import java.io.IOException
 import java.security.SecureRandom
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -143,12 +144,15 @@ internal class HostInputBridge(
                         val lines = KeymapProfiles(context).sharedPref.getStringSet(name, null)
                             ?: error("profile not found")
                         val payload = lines.sorted().joinToString("\n")
+                        val revision = MessageDigest.getInstance("SHA-256")
+                            .digest(payload.toByteArray(Charsets.UTF_8))
+                            .joinToString("") { "%02x".format(it) }
                         val encoded = Base64.encodeToString(payload.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-                        writer.write("PROFILE_DATA $encoded\nEND\n")
+                        writer.write("PROFILE_DATA $revision $encoded\nEND\n")
                         writer.flush()
                     }
                     "PROFILE_SAVE" -> {
-                        require(parts.size == 7)
+                        require(parts.size == 8)
                         val name = String(Base64.decode(parts[1], Base64.DEFAULT), Charsets.UTF_8)
                         val packageName = String(Base64.decode(parts[2], Base64.DEFAULT), Charsets.UTF_8)
                         require(name.isNotBlank() && name.length <= 100 &&
@@ -159,14 +163,23 @@ internal class HostInputBridge(
                         require(parts[3] == "0" || enabled)
                         val width = parts[4].toInt().coerceIn(0, 20000)
                         val height = parts[5].toInt().coerceIn(0, 20000)
-                        val payload = String(Base64.decode(parts[6], Base64.DEFAULT), Charsets.UTF_8)
+                        val expectedRevision = parts[6]
+                        require(expectedRevision.matches(Regex("[0-9a-f]{64}")))
+                        val profiles = KeymapProfiles(context)
+                        val currentLines = profiles.sharedPref.getStringSet(name, null)
+                            ?: error("profile not found")
+                        val currentPayload = currentLines.sorted().joinToString("\n")
+                        val currentRevision = MessageDigest.getInstance("SHA-256")
+                            .digest(currentPayload.toByteArray(Charsets.UTF_8))
+                            .joinToString("") { "%02x".format(it) }
+                        require(currentRevision == expectedRevision) { "profile changed; reload before saving" }
+                        val payload = String(Base64.decode(parts[7], Base64.DEFAULT), Charsets.UTF_8)
                         require(payload.length <= MAX_PROFILE_LENGTH)
                         val lines = ArrayList<String?>()
                         if (payload.isNotEmpty()) payload.split('\n').forEach { line ->
                             require(line.length <= 512 && !line.contains('\r'))
                             if (line.isNotBlank()) lines.add(line)
                         }
-                        val profiles = KeymapProfiles(context)
                         require(profiles.saveProfile(name, lines, packageName, enabled, width, height))
                         inputService.reloadKeymap()
                         writer.write("OK PROFILE_SAVED\n")
