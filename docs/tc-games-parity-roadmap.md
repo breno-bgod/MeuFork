@@ -91,3 +91,40 @@ Regra: não criar um segundo motor de input no Windows. O editor deve produzir u
 ## Limites atuais — não apresentar como concluído
 
 O editor visual, gerenciamento de perfis pelo Windows, associação automática de jogos, Wi-Fi, áudio e opções avançadas de sessão ainda não estão implementados. A bridge e o espelhamento ainda não foram validados fisicamente em Free Fire. A próxima entrega de código deve começar pela auditoria dos perfis Android, pois o editor só será confiável se editar o formato que o motor atual realmente consome.
+
+
+## Auditoria do formato real de perfis Android (14/12/2026)
+
+A auditoria do código confirmou que o XtMapper **já possui um formato de perfil textual próprio**; não devemos criar um JSON paralelo para gameplay.
+
+- Persistência: `KeymapProfiles`, usando SharedPreferences `profiles`.
+- Um perfil é armazenado como um `StringSet` de linhas.
+- `saveProfile(...)` normaliza `APPLICATION`, `SCREENSIZE` e `ENABLED`.
+- `parse(...)` reconstrói os elementos a partir dessas linhas.
+- `KeymapProfile.scale(width, height)` adapta coordenadas quando a resolução muda.
+- O carregamento de runtime passa por `IRemoteServiceCallback.requestKeymapProfile()`; `InputService.reloadKeymap()` recria os handlers após obter o perfil atualizado.
+
+### Linhas de perfil identificadas
+
+| Elemento | Representação atual |
+|---|---|
+| Botão/tecla | `KEY_<nome> x y offset` |
+| D-pad | `DPAD ...` ou `DPAD_UDLR ...` com geometria e quatro códigos |
+| Swipe | `SWIPE_KEY ...` com duas teclas e dois pontos |
+| Shift | `SHIFT_KEY ...` (validado por `ShiftKey.isValidData`) |
+| Mouse Aim | `MOUSE_AIM ...` com centro, limites, dimensões e sensibilidade |
+| Clique direito | `MOUSE_RIGHT x y` |
+| Câmera | `CAMERA ...` |
+| Mouse Walk | `MOUSE_WALK ...` |
+| Metadados | `APPLICATION`, `SCREENSIZE`, `ENABLED` |
+
+### Consequência para o editor Windows
+
+O editor deve manipular coordenadas na resolução-base do perfil e preservar todas as linhas que não entende. A primeira versão do editor precisa suportar, no mínimo, botões de toque e D-pad; Mouse Aim exige um editor de região/centro e sensibilidade, não apenas um ponto clicável.
+
+Antes de habilitar gravação remota, a integração Android precisa resolver sem ambiguidades qual perfil está ativo, validar o pacote associado, preservar macros e elementos desconhecidos, gravar atomicamente e solicitar reload do perfil ativo. O cliente Windows não deve sobrescrever um perfil com base em uma cópia antiga: será necessário comparar uma revisão/hash antes de salvar.
+
+## Correção de estabilidade nesta etapa
+
+- `DpadHandler.cancelPendingEvents()` agora invalida callbacks pendentes e envia UP no último ponto quando o joystick virtual já estava ativo. Isso evita deixar o joystick do jogo pressionado ao cancelar/reiniciar o handler.
+- Esta alteração foi aplicada no Android; ainda precisa passar pelo build Android e por teste físico.
