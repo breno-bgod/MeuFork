@@ -113,11 +113,13 @@ Status: initial Windows x64 build succeeded in GitHub Actions. Physical-device v
 - [x] Route keyboard events through the existing physical-evdev mapping path.
 - [x] Route mouse movement/buttons/wheel through `MouseEventHandler`.
 - [x] Track and release held keys/buttons on disconnect and focus loss.
+- [x] Add authenticated profile list/read/save commands over the existing bridge.
+- [x] Add a Windows profile list and text-rule editor that saves to Android SharedPreferences and requests a runtime reload.
 - [x] Add Windows keyboard/mouse capture while the scrcpy window is foreground.
 - [ ] Validate actual WASD/D-pad, Mouse Aim, macros, and touch behavior on a physical Android device and in Free Fire.
 - [ ] Add protocol negotiation/version compatibility and stronger session lifecycle tests.
 
-Status: initial implementation is in the repository; CI compilation and physical gameplay validation are separate gates.
+Status: input bridge and first profile-management editor are implemented in source. The editor currently edits profile rules as text; drag-and-drop visual placement, conflict revisions, CI compilation of these newest commits and physical gameplay validation remain open.
 
 ### Milestone 3 — integrated game window
 
