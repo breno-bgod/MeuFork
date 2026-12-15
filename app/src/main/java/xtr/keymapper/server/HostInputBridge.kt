@@ -4,6 +4,9 @@ import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.system.Os
 import android.util.Log
+import android.content.Context
+import android.util.Base64
+import xtr.keymapper.keymap.KeymapProfiles
 import xtr.keymapper.InputEventCodes
 import xtr.keymapper.InputEventLabels
 import java.io.File
@@ -25,6 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * token adds a second check and is written for the ADB shell user to read.
  */
 internal class HostInputBridge(
+    private val context: Context,
     private val inputService: InputService,
     private val onStopped: (() -> Unit)? = null,
 ) {
@@ -112,6 +116,62 @@ internal class HostInputBridge(
                         handleMouse(code, value)
                     }
                     "RELEASE" -> { require(parts.size == 1); releaseAll() }
+                    "PROFILE_LIST" -> {
+                        require(parts.size == 1)
+                        val profiles = KeymapProfiles(context).sharedPref.all
+                            .filter { (name, value) ->
+                                !name.startsWith("designated_profile_") &&
+                                    name != KeymapProfiles.KEY_LAST_SELECTED_PROFILE && value is Set<*>
+                            }.toSortedMap()
+                        writer.write("PROFILE_COUNT ${profiles.size}\\n")
+                        profiles.forEach { (name, value) ->
+                            @Suppress("UNCHECKED_CAST")
+                            val lines = value as Set<String>
+                            val packageName = lines.firstOrNull { it.startsWith("APPLICATION ") }
+                                ?.substringAfter("APPLICATION ").orEmpty()
+                            val encodedName = Base64.encodeToString(name.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                            val encodedPackage = Base64.encodeToString(packageName.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                            writer.write("PROFILE $encodedName $encodedPackage ${if (lines.contains("ENABLED")) 1 else 0}\\n")
+                        }
+                        writer.write("END\\n")
+                        writer.flush()
+                    }
+                    "PROFILE_GET" -> {
+                        require(parts.size == 2)
+                        val name = String(Base64.decode(parts[1], Base64.DEFAULT), Charsets.UTF_8)
+                        require(name.isNotBlank() && name.length <= 100)
+                        val lines = KeymapProfiles(context).sharedPref.getStringSet(name, null)
+                            ?: error("profile not found")
+                        val payload = lines.sorted().joinToString("\\n")
+                        val encoded = Base64.encodeToString(payload.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                        writer.write("PROFILE_DATA $encoded\\nEND\\n")
+                        writer.flush()
+                    }
+                    "PROFILE_SAVE" -> {
+                        require(parts.size == 7)
+                        val name = String(Base64.decode(parts[1], Base64.DEFAULT), Charsets.UTF_8)
+                        val packageName = String(Base64.decode(parts[2], Base64.DEFAULT), Charsets.UTF_8)
+                        require(name.isNotBlank() && name.length <= 100 &&
+                            name != KeymapProfiles.KEY_LAST_SELECTED_PROFILE &&
+                            !name.startsWith("designated_profile_"))
+                        require(packageName.matches(Regex("[A-Za-z0-9_.]+")))
+                        val enabled = parts[3] == "1"
+                        require(parts[3] == "0" || enabled)
+                        val width = parts[4].toInt().coerceIn(0, 20000)
+                        val height = parts[5].toInt().coerceIn(0, 20000)
+                        val payload = String(Base64.decode(parts[6], Base64.DEFAULT), Charsets.UTF_8)
+                        require(payload.length <= MAX_PROFILE_LENGTH)
+                        val lines = ArrayList<String?>()
+                        if (payload.isNotEmpty()) payload.split('\\n').forEach { line ->
+                            require(line.length <= 512 && !line.contains('\\r'))
+                            if (line.isNotBlank()) lines.add(line)
+                        }
+                        val profiles = KeymapProfiles(context)
+                        require(profiles.saveProfile(name, lines, packageName, enabled, width, height))
+                        inputService.reloadKeymap()
+                        writer.write("OK PROFILE_SAVED\\n")
+                        writer.flush()
+                    }
                     else -> error("unknown command")
                 }
             } catch (t: Throwable) {
@@ -183,7 +243,7 @@ internal class HostInputBridge(
     companion object {
         const val SOCKET_NAME = "xtmapper-input"
         const val TOKEN_PATH = "/data/local/tmp/xtmapper-input.token"
-        private const val MAX_COMMAND_LENGTH = 128
+        private const val MAX_COMMAND_LENGTH = 262144\n        private const val MAX_PROFILE_LENGTH = 196608
         private const val TAG = "XtMapperHostBridge"
     }
 }
