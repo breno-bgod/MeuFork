@@ -676,7 +676,7 @@ class RemoteService @JvmOverloads constructor(
         if (!mInputService.runIfOwner(session) {
             // Keep the desktop bridge scoped to the exact installed input session.
             hostInputBridge?.stop()
-            hostInputBridge = HostInputBridge(newService).also { bridge ->
+            hostInputBridge = HostInputBridge(context, newService).also { bridge ->
                 try {
                     bridge.start()
                 } catch (t: Throwable) {
