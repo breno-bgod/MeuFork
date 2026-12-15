@@ -15,6 +15,11 @@ public sealed class AndroidDevice
     public string DisplayName => string.IsNullOrWhiteSpace(Model) ? $"{Serial} ({State})" : $"{Model} — {Serial} ({State})";
 }
 
+public sealed record ProfileEntry(string Name, string PackageName, bool Enabled)
+{
+    public override string ToString() => $"{Name} — {PackageName}";
+}
+
 public partial class MainWindow : Window
 {
     private Process? _mirrorProcess;
@@ -25,6 +30,7 @@ public partial class MainWindow : Window
     private TcpClient? _inputClient;
     private int? _inputForwardPort;
     private StreamWriter? _inputWriter;
+    private StreamReader? _inputReader;
     private readonly object _inputLock = new();
     private readonly HashSet<int> _pressedHostKeys = new();
     private readonly HashSet<int> _pressedHostButtons = new();
@@ -265,6 +271,7 @@ public partial class MainWindow : Window
             if (response != "OK 1") { client.Dispose(); throw new InvalidOperationException("O Android rejeitou a autenticação do canal de controle."); }
             _inputClient = client;
             _inputWriter = writer;
+            _inputReader = reader;
             InstallInputHooks();
             InputBridgeButton.Content = "Desconectar controle";
             InputStatus.Text = $"Controle conectado a {device.DisplayName}. Foque a janela do espelhamento scrcpy para jogar; a janela XtMapper também recebe comandos quando estiver em foco.";
@@ -276,6 +283,87 @@ public partial class MainWindow : Window
             DisconnectInputBridge();
             InputStatus.Text = "Falha no controle: " + ex.Message;
         }
+    }
+
+    private static string EncodeProtocol(string value) =>
+        Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(value));
+
+    private static string DecodeProtocol(string value) =>
+        System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(value));
+
+    private async Task<string> SendProfileRequestAsync(string command)
+    {
+        if (_inputWriter is null || _inputReader is null || _inputClient is null)
+            throw new InvalidOperationException("Conecte primeiro a ponte de controle Android.");
+        await _inputWriter.WriteLineAsync(command);
+        var first = await _inputReader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(8));
+        if (first is null || first.StartsWith("ERR", StringComparison.Ordinal))
+            throw new InvalidOperationException(first ?? "O Android encerrou a conexão.");
+        return first;
+    }
+
+    private async void LoadProfiles_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            ProfileStatus.Text = "Lendo perfis salvos no Android…";
+            var first = await SendProfileRequestAsync("PROFILE_LIST");
+            if (!first.StartsWith("PROFILE_COUNT ", StringComparison.Ordinal))
+                throw new InvalidOperationException("Resposta inesperada ao listar perfis.");
+            var entries = new List<ProfileEntry>();
+            while (true)
+            {
+                var line = await _inputReader!.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(8));
+                if (line is null || line == "END") break;
+                var parts = line.Split(' ');
+                if (parts.Length != 4 || parts[0] != "PROFILE") continue;
+                entries.Add(new ProfileEntry(DecodeProtocol(parts[1]), DecodeProtocol(parts[2]), parts[3] == "1"));
+            }
+            ProfilePicker.ItemsSource = entries;
+            ProfilePicker.SelectedIndex = entries.Count > 0 ? 0 : -1;
+            ProfileStatus.Text = $"{entries.Count} perfil(is) carregado(s) do Android.";
+        }
+        catch (Exception ex) { ProfileStatus.Text = "Falha ao listar perfis: " + ex.Message; }
+    }
+
+    private async void OpenProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProfilePicker.SelectedItem is not ProfileEntry profile) return;
+        try
+        {
+            var first = await SendProfileRequestAsync("PROFILE_GET " + EncodeProtocol(profile.Name));
+            if (!first.StartsWith("PROFILE_DATA ", StringComparison.Ordinal))
+                throw new InvalidOperationException("Resposta inesperada ao abrir perfil.");
+            ProfileLines.Text = DecodeProtocol(first["PROFILE_DATA ".Length..]);
+            var end = await _inputReader!.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(8));
+            if (end != "END") throw new InvalidOperationException("Fim de resposta do perfil não recebido.");
+            ProfileStatus.Text = $"Editando “{profile.Name}”. Regras desconhecidas são preservadas se mantidas no texto.";
+        }
+        catch (Exception ex) { ProfileStatus.Text = "Falha ao abrir perfil: " + ex.Message; }
+    }
+
+    private async void SaveProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProfilePicker.SelectedItem is not ProfileEntry profile) return;
+        try
+        {
+            var lines = ProfileLines.Text.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            var packageName = lines.FirstOrDefault(line => line.StartsWith("APPLICATION ", StringComparison.Ordinal))
+                ?.Substring("APPLICATION ".Length).Trim() ?? profile.PackageName;
+            var enabled = lines.Any(line => line.Trim() == "ENABLED");
+            var size = lines.FirstOrDefault(line => line.StartsWith("SCREENSIZE ", StringComparison.Ordinal))?.Split(' ');
+            var width = size is { Length: >= 3 } && int.TryParse(size[1], out var parsedWidth) ? parsedWidth : 0;
+            var height = size is { Length: >= 3 } && int.TryParse(size[2], out var parsedHeight) ? parsedHeight : 0;
+            var payload = string.Join("\n", lines);
+            if (payload.Length > 180000) throw new InvalidOperationException("O perfil excede o limite de segurança de 180 KB.");
+            var command = $"PROFILE_SAVE {EncodeProtocol(profile.Name)} {EncodeProtocol(packageName)} {(enabled ? 1 : 0)} {width} {height} {EncodeProtocol(payload)}";
+            var response = await SendProfileRequestAsync(command);
+            if (response != "OK PROFILE_SAVED") throw new InvalidOperationException("O Android não confirmou a gravação.");
+            ProfileStatus.Text = "Perfil salvo no Android e recarregado no motor XtMapper.";
+            await Task.Delay(250);
+            LoadProfiles_Click(sender, e);
+        }
+        catch (Exception ex) { ProfileStatus.Text = "Falha ao salvar perfil: " + ex.Message; }
     }
 
     private void SendInputCommand(string command)
@@ -476,6 +564,7 @@ public partial class MainWindow : Window
             try { _inputWriter?.Dispose(); } catch { }
             try { _inputClient?.Dispose(); } catch { }
             _inputWriter = null;
+            _inputReader = null;
             _inputClient = null;
             _pressedHostKeys.Clear();
             _pressedHostButtons.Clear();
