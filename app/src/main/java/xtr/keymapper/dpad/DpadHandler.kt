@@ -41,7 +41,20 @@ class DpadHandler(
     private var generation = 0
 
     internal fun cancelPendingEvents() {
-        synchronized(injectionLock) { generation++ }
+        // Invalidate queued DOWN/MOVE/UP callbacks first. If a touch was already
+        // started, release it synchronously so a profile reload or service stop
+        // cannot leave the game's virtual joystick permanently pressed.
+        val releasePosition = synchronized(injectionLock) {
+            generation++
+            if (touchActive) lastX to lastY else null
+        }
+        releasePosition?.let { (x, y) ->
+            try {
+                input.injectEvent(x, y, InputService.UP, pointerId)
+            } catch (_: Exception) {
+                // The input service may already be shutting down.
+            }
+        }
         keyUpPressed = false
         keyDownPressed = false
         keyLeftPressed = false
