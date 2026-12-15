@@ -61,6 +61,23 @@
                     <TextBlock Text="CONTROLE" FontWeight="SemiBold" FontSize="14"/>
                     <TextBlock Text="Clique na área do jogo para usar teclado e mouse. O foco fora do espelhamento libera as teclas pressionadas."
                                Foreground="#AAB4C8" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    <Separator Margin="0,14,0,10" Background="#29344A"/>
+                    <TextBlock Text="PERFIS DE CONTROLE" FontWeight="SemiBold" FontSize="13"/>
+                    <ComboBox x:Name="ProfilePicker" Height="30" Margin="0,8,0,6"
+                              Background="#222D43" Foreground="#101522"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Listar" Click="LoadProfiles_Click"/>
+                        <Button Content="Abrir" Click="OpenProfile_Click"/>
+                        <Button Content="Salvar" Click="SaveProfile_Click" Background="#536FE0"/>
+                    </StackPanel>
+                    <TextBlock Text="Editor avançado • uma regra por linha" Foreground="#9EABC4"
+                               FontSize="11" Margin="0,8,0,4"/>
+                    <TextBox x:Name="ProfileLines" Height="118" AcceptsReturn="True"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                             TextWrapping="NoWrap" FontFamily="Consolas" FontSize="10"
+                             Background="#0B1220" Foreground="#DCE5F5" BorderBrush="#35415A"/>
+                    <TextBlock x:Name="ProfileStatus" Text="Conecte o controle para editar perfis existentes."
+                               Foreground="#9EABC4" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
                     <Border Background="#2B2418" CornerRadius="8" Padding="10" Margin="0,16,0,0">
                         <TextBlock TextWrapping="Wrap" Foreground="#F0D7A6" FontSize="12">
                             O scrcpy transmite somente o vídeo. Os comandos de jogo seguem pela ponte autenticada do XtMapper.
