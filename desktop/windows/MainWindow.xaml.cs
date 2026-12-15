@@ -317,7 +317,7 @@ public partial class MainWindow : Window
                 if (line is null || line == "END") break;
                 var parts = line.Split(' ');
                 if (parts.Length != 4 || parts[0] != "PROFILE") continue;
-                entries.Add(new ProfileEntry(DecodeProtocol(parts[1]), DecodeProtocol(parts[2]), parts[3] == "1"));
+                entries.Add(new ProfileEntry(DecodeProtocol(parts[1]), parts[2] == "-" ? "" : DecodeProtocol(parts[2]), parts[3] == "1"));
             }
             ProfilePicker.ItemsSource = entries;
             ProfilePicker.SelectedIndex = entries.Count > 0 ? 0 : -1;
