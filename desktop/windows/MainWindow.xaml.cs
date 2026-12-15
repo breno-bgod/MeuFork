@@ -295,7 +295,7 @@ public partial class MainWindow : Window
     {
         if (_inputWriter is null || _inputReader is null || _inputClient is null)
             throw new InvalidOperationException("Conecte primeiro a ponte de controle Android.");
-        await _inputWriter.WriteLineAsync(command);
+        lock (_inputLock) _inputWriter.WriteLine(command);
         var first = await _inputReader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(8));
         if (first is null || first.StartsWith("ERR", StringComparison.Ordinal))
             throw new InvalidOperationException(first ?? "O Android encerrou a conexão.");
