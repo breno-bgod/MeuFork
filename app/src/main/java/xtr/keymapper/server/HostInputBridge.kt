@@ -123,7 +123,7 @@ internal class HostInputBridge(
                                 !name.startsWith("designated_profile_") &&
                                     name != KeymapProfiles.KEY_LAST_SELECTED_PROFILE && value is Set<*>
                             }.toSortedMap()
-                        writer.write("PROFILE_COUNT ${profiles.size}\\n")
+                        writer.write("PROFILE_COUNT ${profiles.size}\n")
                         profiles.forEach { (name, value) ->
                             @Suppress("UNCHECKED_CAST")
                             val lines = value as Set<String>
@@ -131,9 +131,9 @@ internal class HostInputBridge(
                                 ?.substringAfter("APPLICATION ").orEmpty()
                             val encodedName = Base64.encodeToString(name.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
                             val encodedPackage = Base64.encodeToString(packageName.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-                            writer.write("PROFILE $encodedName $encodedPackage ${if (lines.contains("ENABLED")) 1 else 0}\\n")
+                            writer.write("PROFILE $encodedName $encodedPackage ${if (lines.contains("ENABLED")) 1 else 0}\n")
                         }
-                        writer.write("END\\n")
+                        writer.write("END\n")
                         writer.flush()
                     }
                     "PROFILE_GET" -> {
@@ -142,9 +142,9 @@ internal class HostInputBridge(
                         require(name.isNotBlank() && name.length <= 100)
                         val lines = KeymapProfiles(context).sharedPref.getStringSet(name, null)
                             ?: error("profile not found")
-                        val payload = lines.sorted().joinToString("\\n")
+                        val payload = lines.sorted().joinToString("\n")
                         val encoded = Base64.encodeToString(payload.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-                        writer.write("PROFILE_DATA $encoded\\nEND\\n")
+                        writer.write("PROFILE_DATA $encoded\nEND\n")
                         writer.flush()
                     }
                     "PROFILE_SAVE" -> {
@@ -162,14 +162,14 @@ internal class HostInputBridge(
                         val payload = String(Base64.decode(parts[6], Base64.DEFAULT), Charsets.UTF_8)
                         require(payload.length <= MAX_PROFILE_LENGTH)
                         val lines = ArrayList<String?>()
-                        if (payload.isNotEmpty()) payload.split('\\n').forEach { line ->
-                            require(line.length <= 512 && !line.contains('\\r'))
+                        if (payload.isNotEmpty()) payload.split('\n').forEach { line ->
+                            require(line.length <= 512 && !line.contains('\r'))
                             if (line.isNotBlank()) lines.add(line)
                         }
                         val profiles = KeymapProfiles(context)
                         require(profiles.saveProfile(name, lines, packageName, enabled, width, height))
                         inputService.reloadKeymap()
-                        writer.write("OK PROFILE_SAVED\\n")
+                        writer.write("OK PROFILE_SAVED\n")
                         writer.flush()
                     }
                     else -> error("unknown command")
