@@ -90,7 +90,7 @@ Regra: não criar um segundo motor de input no Windows. O editor deve produzir u
 
 ## Limites atuais — não apresentar como concluído
 
-O editor visual, gerenciamento de perfis pelo Windows, associação automática de jogos, Wi-Fi, áudio e opções avançadas de sessão ainda não estão implementados. A bridge e o espelhamento ainda não foram validados fisicamente em Free Fire. A próxima entrega de código deve começar pela auditoria dos perfis Android, pois o editor só será confiável se editar o formato que o motor atual realmente consome.
+O gerenciamento básico de perfis pelo Windows agora está implementado por uma bridge autenticada: listar, abrir e salvar perfis existentes, com recarga do motor Android. O editor ainda é textual; posicionamento visual por arrastar/soltar, associação automática de jogos, Wi-Fi, áudio e opções avançadas de sessão seguem pendentes. A bridge e o espelhamento ainda não foram validados fisicamente em Free Fire. A próxima entrega de código deve começar pela auditoria dos perfis Android, pois o editor só será confiável se editar o formato que o motor atual realmente consome.
 
 
 ## Auditoria do formato real de perfis Android (14/12/2026)
@@ -128,3 +128,13 @@ Antes de habilitar gravação remota, a integração Android precisa resolver se
 
 - `DpadHandler.cancelPendingEvents()` agora invalida callbacks pendentes e envia UP no último ponto quando o joystick virtual já estava ativo. Isso evita deixar o joystick do jogo pressionado ao cancelar/reiniciar o handler.
 - Esta alteração foi aplicada no Android; ainda precisa passar pelo build Android e por teste físico.
+
+
+## Atualização de implementação — editor inicial de perfis Windows
+
+- A bridge autenticada agora aceita `PROFILE_LIST`, `PROFILE_GET` e `PROFILE_SAVE`.
+- O cliente Windows lista perfis reais do SharedPreferences Android, abre suas linhas originais e salva no formato nativo consumido pelo XtMapper.
+- A gravação mantém as regras textuais não reconhecidas desde que permaneçam no editor e solicita `InputService.reloadKeymap()`.
+- Limites de tamanho e validação de nome/pacote foram adicionados ao protocolo.
+- O editor entregue nesta etapa é textual, não é ainda o editor visual do TC Games. Não há posicionamento por mouse, overlay de controles, preview de coordenadas nem proteção contra edição concorrente por hash/revisão.
+- O build dos commits desta etapa e a validação em aparelho real ainda precisam ser confirmados.
