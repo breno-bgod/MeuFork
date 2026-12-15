@@ -31,6 +31,8 @@ public partial class MainWindow : Window
     private int? _inputForwardPort;
     private StreamWriter? _inputWriter;
     private StreamReader? _inputReader;
+    private string? _loadedProfileName;
+    private string? _loadedProfileRevision;
     private readonly object _inputLock = new();
     private readonly HashSet<int> _pressedHostKeys = new();
     private readonly HashSet<int> _pressedHostButtons = new();
@@ -332,9 +334,12 @@ public partial class MainWindow : Window
         try
         {
             var first = await SendProfileRequestAsync("PROFILE_GET " + EncodeProtocol(profile.Name));
-            if (!first.StartsWith("PROFILE_DATA ", StringComparison.Ordinal))
+            var fields = first.Split(' ', 3);
+            if (fields.Length != 3 || fields[0] != "PROFILE_DATA" || fields[1].Length != 64)
                 throw new InvalidOperationException("Resposta inesperada ao abrir perfil.");
-            ProfileLines.Text = DecodeProtocol(first["PROFILE_DATA ".Length..]);
+            _loadedProfileName = profile.Name;
+            _loadedProfileRevision = fields[1];
+            ProfileLines.Text = DecodeProtocol(fields[2]);
             var end = await _inputReader!.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(8));
             if (end != "END") throw new InvalidOperationException("Fim de resposta do perfil não recebido.");
             ProfileStatus.Text = $"Editando “{profile.Name}”. Regras desconhecidas são preservadas se mantidas no texto.";
@@ -345,6 +350,11 @@ public partial class MainWindow : Window
     private async void SaveProfile_Click(object sender, RoutedEventArgs e)
     {
         if (ProfilePicker.SelectedItem is not ProfileEntry profile) return;
+        if (_loadedProfileName != profile.Name || string.IsNullOrWhiteSpace(_loadedProfileRevision))
+        {
+            ProfileStatus.Text = "Abra o perfil novamente antes de salvar para obter a revisão atual.";
+            return;
+        }
         try
         {
             var lines = ProfileLines.Text.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -356,10 +366,12 @@ public partial class MainWindow : Window
             var height = size is { Length: >= 3 } && int.TryParse(size[2], out var parsedHeight) ? parsedHeight : 0;
             var payload = string.Join("\n", lines);
             if (payload.Length > 180000) throw new InvalidOperationException("O perfil excede o limite de segurança de 180 KB.");
-            var command = $"PROFILE_SAVE {EncodeProtocol(profile.Name)} {EncodeProtocol(packageName)} {(enabled ? 1 : 0)} {width} {height} {EncodeProtocol(payload)}";
+            var command = $"PROFILE_SAVE {EncodeProtocol(profile.Name)} {EncodeProtocol(packageName)} {(enabled ? 1 : 0)} {width} {height} {_loadedProfileRevision} {EncodeProtocol(payload)}";
             var response = await SendProfileRequestAsync(command);
             if (response != "OK PROFILE_SAVED") throw new InvalidOperationException("O Android não confirmou a gravação.");
             ProfileStatus.Text = "Perfil salvo no Android e recarregado no motor XtMapper.";
+            _loadedProfileRevision = null;
+            _loadedProfileName = null;
             await Task.Delay(250);
             LoadProfiles_Click(sender, e);
         }
